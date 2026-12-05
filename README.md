@@ -1,0 +1,66 @@
+# Plex live dashboard: Homarr custom widget
+
+A Homarr **Custom Widget** (`homarr-custom-widget-v2`) that shows the live stats from the Plex Web
+**Dashboard** on a Homarr board:
+
+- **Summary tiles:** active streams, transcode count, stream bandwidth (LAN/WAN split), and Plex vs. host CPU/RAM
+- **Charts:** CPU %, memory %, and server bandwidth (LAN/WAN stacked, Mbps)
+- **Now playing:** title, user, player, play/pause state, progress, resolution, bitrate, direct play vs. transcode, LAN/WAN, and transcoder speed/throttling
+
+Each section can be turned on or off in the widget settings under **Sections**: *Show totals*,
+*Show CPU / memory charts*, *Show bandwidth chart*, and *Show now playing*. All four are on by default.
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `src/template.jsx` | The widget's JSX template (the only file to edit for UI changes) |
+| `build.py` | Puts the template into the importable definitions |
+| `dist/plex-live-dashboard.integration.json` | **Recommended.** Uses the Plex integration already saved in Homarr, which supplies the token |
+| `dist/plex-live-dashboard.http.json` | Calls Plex directly using a URL + `X-Plex-Token` you enter in Homarr |
+
+To rebuild after editing the template:
+
+```bash
+python3 build.py
+```
+
+## Install
+
+1. In Homarr, go to **Management → Custom Widgets → Import** and pick one of the `dist/*.json` files.
+2. **Actions → Configure sources:**
+   - *Integration variant:* pick your Plex integration.
+   - *HTTP variant:* set the base URL (e.g. `http://192.168.1.10:32400`, with no trailing path) and paste your
+     Plex token into the credential field. Homarr encrypts it and never includes it in exports.
+3. Click **Test and preview**. All three queries (`sessions`, `resources`, `bandwidth`) should return JSON. Save.
+4. On a board, add the **Custom widget** and select *Plex live dashboard*.
+5. **Set the widget's refresh interval to 5 seconds** in the board item settings (the default is 30 s).
+   The requests use `cacheSeconds: 0`, so the board interval sets how often the data refreshes.
+
+### Rate-limit note
+
+Homarr allows 60 queries per minute for each widget item. Each refresh runs 3 queries, so the fastest safe
+interval is about **3 s**. 5 s (36 queries/min) leaves headroom. If you turn the charts off, the `resources`
+and `bandwidth` requests still run. Remove them from `build.py` if you want fewer requests.
+
+## Plex endpoints used
+
+All requests send `Accept: application/json` (Plex returns XML otherwise).
+
+| Request | Endpoint | Used for |
+| --- | --- | --- |
+| `sessions` | `GET /status/sessions` | Now playing, transcodes, per-stream bandwidth (`Session.bandwidth`, kbps) |
+| `resources` | `GET /statistics/resources?timespan=6` | CPU/RAM samples for the host and the Plex process (%) |
+| `bandwidth` | `GET /statistics/bandwidth?timespan=6` | Bytes per sample per device, LAN vs. WAN |
+
+These are the same endpoints Plex Web's dashboard calls. They need the **server owner's** token, and the
+`/statistics/*` endpoints may require **Plex Pass**. If those two fail and `sessions` works, the charts show an
+error while the rest of the widget keeps working.
+
+## Known limitations / things to check in preview
+
+- Bandwidth Mbps is calculated as `bytes × 8 ÷ average sample spacing`. Compare it with Plex Web's dashboard.
+  If the numbers are off by a constant factor, change the divisor in `src/template.jsx`.
+- Servers with many devices return many bandwidth rows. If the preview reports that the template went over
+  Homarr's evaluation budget, turn off **Show bandwidth chart**.
+- Poster thumbnails are left out on purpose: showing them would expose the Plex token in image URLs in the browser.
