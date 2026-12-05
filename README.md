@@ -51,7 +51,13 @@ All requests send `Accept: application/json` (Plex returns XML otherwise).
 | --- | --- | --- |
 | `sessions` | `GET /status/sessions` | Now playing, transcodes, per-stream bandwidth (`Session.bandwidth`, kbps) |
 | `resources` | `GET /statistics/resources?timespan=6` | CPU/RAM samples for the host and the Plex process (%) |
-| `bandwidth` | `GET /statistics/bandwidth?timespan=<Bandwidth time range>` | Bytes per sample per device, LAN vs. WAN |
+| `bandwidth` | `GET /statistics/bandwidth?timespan=<Bandwidth time range>&at>=<window start>` | Bytes per sample per device, LAN vs. WAN |
+
+`bandwidth` runs from a `SubFetch` in the template rather than as a load query, so it can pass `at>`
+(Plex's "at or after" filter) a start time worked out from the current time: **Chart points** samples back,
+plus a little margin. Without the filter Plex returns its whole bandwidth history, which can go over
+Homarr's 1 MiB response limit. It refreshes on its own timer: every 5 s on Live, every 5 min on Hourly,
+and every 30 min on Daily.
 
 These are the same endpoints Plex Web's dashboard calls. They need the **server owner's** token, and the
 `/statistics/*` endpoints may require **Plex Pass**. If those two fail and `sessions` works, the charts show an

@@ -81,38 +81,36 @@
   {options.showBandwidth ? (
     <Paper withBorder p="xs" radius="md">
       <Text size="xs" c="dimmed" mb={4}>{"Server bandwidth (Mbps" + (Number(options.bandwidthTimespan) === 4 ? ", hourly average" : Number(options.bandwidthTimespan) === 3 ? ", daily average" : "") + ")"}</Text>
-      {status.bandwidth?.loading && !data.bandwidth ? (
-        <Skeleton height={options.chartHeight} radius="md" />
-      ) : status.bandwidth?.ok === false ? (
-        <Alert color="red" title="Bandwidth unavailable">{status.bandwidth.error ?? status.bandwidth.statusText}</Alert>
-      ) : (data.bandwidth?.MediaContainer?.StatisticsBandwidth ?? []).length === 0 ? (
-        <Text size="sm" c="dimmed">No bandwidth samples reported.</Text>
-      ) : (
-        [Object.entries((data.bandwidth.MediaContainer.StatisticsBandwidth[0].at > data.bandwidth.MediaContainer.StatisticsBandwidth[data.bandwidth.MediaContainer.StatisticsBandwidth.length - 1].at ? data.bandwidth.MediaContainer.StatisticsBandwidth.slice(0, options.bandwidthRows) : data.bandwidth.MediaContainer.StatisticsBandwidth.slice(-options.bandwidthRows)).reduce((acc, b) => ({ ...acc, [b.at]: [(acc[b.at]?.[0] ?? 0) + (b.lan ? b.bytes : 0), (acc[b.at]?.[1] ?? 0) + (b.lan ? 0 : b.bytes)] }), {}))].map((points) => (
-          [(Number(options.bandwidthTimespan) !== 6 && points.length > 1 ? points.slice(0, -1) : points).slice(data.bandwidth.MediaContainer.StatisticsBandwidth.length > options.bandwidthRows && points.length > 1 ? 1 : 0).slice(-options.chartPoints)].map((shown) => (
-            [Number(options.bandwidthTimespan) === 4 ? 3600 : Number(options.bandwidthTimespan) === 3 ? 86400 : points.length > 1 ? Math.max(1, (Number(points[points.length - 1][0]) - Number(points[0][0])) / (points.length - 1)) : 6].map((spacing) => (
-              shown.length === 0 ? (
-                <Text key="bandwidth-empty" size="sm" c="dimmed">Not enough complete samples yet.</Text>
-              ) : (
-                <Stack key="bandwidth" gap={4}>
-                  <Text size="sm" fw={700}>
-                    {(Number(options.bandwidthTimespan) === 4 ? "Last full hour " : Number(options.bandwidthTimespan) === 3 ? "Last full day " : "Now ") + ((shown[shown.length - 1][1][0] + shown[shown.length - 1][1][1]) * 8 / spacing / 1000000).toFixed(1) + " Mbps · LAN " + (shown[shown.length - 1][1][0] * 8 / spacing / 1000000).toFixed(1) + " · WAN " + (shown[shown.length - 1][1][1] * 8 / spacing / 1000000).toFixed(1)}
-                  </Text>
-                  <AreaChart
-                    h={options.chartHeight}
-                    dataKey="time"
-                    withDots={false}
-                    withLegend
-                    type="stacked"
-                    data={shown.map((e) => ({ time: Number(options.bandwidthTimespan) === 3 ? Date.toLocaleDateString(Number(e[0]) * 1000, "en-US") : Number(options.bandwidthTimespan) === 4 ? Date.toLocaleDateString(Number(e[0]) * 1000, "en-US").slice(0, -5) + " " + Date.toLocaleTimeString(Number(e[0]) * 1000, "en-US").replace(":00:00", "") : Date.toLocaleTimeString(Number(e[0]) * 1000, "en-US"), lan: Math.round((e[1][0] * 8) / spacing / 10000) / 100, wan: Math.round((e[1][1] * 8) / spacing / 10000) / 100 }))}
-                    series={[{ name: "lan", label: "LAN", color: "blue.6" }, { name: "wan", label: "WAN", color: "teal.6" }]}
-                  />
-                </Stack>
-              )
+      <SubFetch requestId="bandwidth" refreshInterval={Number(options.bandwidthTimespan) === 4 ? 300 : Number(options.bandwidthTimespan) === 3 ? 1800 : 5} params={{ since: Math.floor(Date.now() / 1000 / (Number(options.bandwidthTimespan) === 4 ? 3600 : Number(options.bandwidthTimespan) === 3 ? 86400 : 60)) * (Number(options.bandwidthTimespan) === 4 ? 3600 : Number(options.bandwidthTimespan) === 3 ? 86400 : 60) - (Number(options.bandwidthTimespan) === 4 ? (options.chartPoints + 2) * 3600 : Number(options.bandwidthTimespan) === 3 ? (options.chartPoints + 2) * 86400 : options.chartPoints * 6 + 120) }}>
+        {(bw) => (bw?.MediaContainer?.StatisticsBandwidth ?? []).length === 0 ? (
+          <Text size="sm" c="dimmed">No bandwidth samples reported.</Text>
+        ) : (
+            [Object.entries((bw.MediaContainer.StatisticsBandwidth[0].at > bw.MediaContainer.StatisticsBandwidth[bw.MediaContainer.StatisticsBandwidth.length - 1].at ? bw.MediaContainer.StatisticsBandwidth.slice(0, options.bandwidthRows) : bw.MediaContainer.StatisticsBandwidth.slice(-options.bandwidthRows)).reduce((acc, b) => ({ ...acc, [b.at]: [(acc[b.at]?.[0] ?? 0) + (b.lan ? b.bytes : 0), (acc[b.at]?.[1] ?? 0) + (b.lan ? 0 : b.bytes)] }), {}))].map((points) => (
+              [(Number(options.bandwidthTimespan) !== 6 && points.length > 1 ? points.slice(0, -1) : points).slice(bw.MediaContainer.StatisticsBandwidth.length > options.bandwidthRows && points.length > 1 ? 1 : 0).slice(-options.chartPoints)].map((shown) => (
+                [Number(options.bandwidthTimespan) === 4 ? 3600 : Number(options.bandwidthTimespan) === 3 ? 86400 : points.length > 1 ? Math.max(1, (Number(points[points.length - 1][0]) - Number(points[0][0])) / (points.length - 1)) : 6].map((spacing) => (
+                  shown.length === 0 ? (
+                    <Text key="bandwidth-empty" size="sm" c="dimmed">Not enough complete samples yet.</Text>
+                  ) : (
+                    <Stack key="bandwidth" gap={4}>
+                      <Text size="sm" fw={700}>
+                        {(Number(options.bandwidthTimespan) === 4 ? "Last full hour " : Number(options.bandwidthTimespan) === 3 ? "Last full day " : "Now ") + ((shown[shown.length - 1][1][0] + shown[shown.length - 1][1][1]) * 8 / spacing / 1000000).toFixed(1) + " Mbps · LAN " + (shown[shown.length - 1][1][0] * 8 / spacing / 1000000).toFixed(1) + " · WAN " + (shown[shown.length - 1][1][1] * 8 / spacing / 1000000).toFixed(1)}
+                      </Text>
+                      <AreaChart
+                        h={options.chartHeight}
+                        dataKey="time"
+                        withDots={false}
+                        withLegend
+                        type="stacked"
+                        data={shown.map((e) => ({ time: Number(options.bandwidthTimespan) === 3 ? Date.toLocaleDateString(Number(e[0]) * 1000, "en-US") : Number(options.bandwidthTimespan) === 4 ? Date.toLocaleDateString(Number(e[0]) * 1000, "en-US").slice(0, -5) + " " + Date.toLocaleTimeString(Number(e[0]) * 1000, "en-US").replace(":00:00", "") : Date.toLocaleTimeString(Number(e[0]) * 1000, "en-US"), lan: Math.round((e[1][0] * 8) / spacing / 10000) / 100, wan: Math.round((e[1][1] * 8) / spacing / 10000) / 100 }))}
+                        series={[{ name: "lan", label: "LAN", color: "blue.6" }, { name: "wan", label: "WAN", color: "teal.6" }]}
+                      />
+                    </Stack>
+                  )
+                ))
+              ))
             ))
-          ))
-        ))
-      )}
+        )}
+      </SubFetch>
     </Paper>
   ) : null}
 

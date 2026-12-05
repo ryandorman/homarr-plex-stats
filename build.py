@@ -26,9 +26,13 @@ REQUESTS = {
         "headers": JSON_HEADERS,
         "cacheSeconds": 0,
     },
+    # Run from a SubFetch in the template so it can send "at>" (Plex's at-or-after filter) with a
+    # timestamp worked out from the current time. Without it Plex returns its whole history, which
+    # can go over Homarr's 1 MiB response limit.
     "bandwidth": {
         "path": "/statistics/bandwidth",
-        "query": {"timespan": {"$option": "bandwidthTimespan"}},
+        "trigger": "manual",
+        "query": {"timespan": {"$option": "bandwidthTimespan"}, "at>": {"$param": "since"}},
         "headers": JSON_HEADERS,
         "cacheSeconds": 0,
     },
