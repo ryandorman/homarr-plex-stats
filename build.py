@@ -28,7 +28,7 @@ REQUESTS = {
     },
     "bandwidth": {
         "path": "/statistics/bandwidth",
-        "query": {"timespan": 6},
+        "query": {"timespan": {"$option": "bandwidthTimespan"}},
         "headers": JSON_HEADERS,
         "cacheSeconds": 0,
     },
@@ -40,6 +40,17 @@ OPTIONS = {
     "showCharts": {"label": "Show CPU / memory charts", "control": "switch", "default": True, "group": "Sections"},
     "showBandwidth": {"label": "Show bandwidth chart", "control": "switch", "default": True, "group": "Sections"},
     "showNowPlaying": {"label": "Show now playing", "control": "switch", "default": True, "group": "Sections"},
+    "bandwidthTimespan": {
+        "label": "Bandwidth time range",
+        "description": "Sample size for the bandwidth chart. Hourly and daily show the average rate over each complete hour or day.",
+        "control": "select",
+        "default": 6,
+        "choices": [
+            {"label": "Live (seconds)", "value": 6},
+            {"label": "Hourly", "value": 4},
+            {"label": "Daily", "value": 3},
+        ],
+    },
     "chartPoints": {
         "label": "Chart points",
         "description": "How many of the most recent samples each chart plots.",

@@ -51,7 +51,7 @@ All requests send `Accept: application/json` (Plex returns XML otherwise).
 | --- | --- | --- |
 | `sessions` | `GET /status/sessions` | Now playing, transcodes, per-stream bandwidth (`Session.bandwidth`, kbps) |
 | `resources` | `GET /statistics/resources?timespan=6` | CPU/RAM samples for the host and the Plex process (%) |
-| `bandwidth` | `GET /statistics/bandwidth?timespan=6` | Bytes per sample per device, LAN vs. WAN |
+| `bandwidth` | `GET /statistics/bandwidth?timespan=<Bandwidth time range>` | Bytes per sample per device, LAN vs. WAN |
 
 These are the same endpoints Plex Web's dashboard calls. They need the **server owner's** token, and the
 `/statistics/*` endpoints may require **Plex Pass**. If those two fail and `sessions` works, the charts show an
@@ -59,8 +59,16 @@ error while the rest of the widget keeps working.
 
 ## Known limitations / things to check in preview
 
-- Bandwidth Mbps is calculated as `bytes × 8 ÷ average sample spacing`. Compare it with Plex Web's dashboard.
-  If the numbers are off by a constant factor, change the divisor in `src/template.jsx`.
+- **Bandwidth time range** picks Plex's sample size: *Live* (`timespan=6`), *Hourly* (`4`), or *Daily* (`3`).
+  These codes come from the community python-plexapi library, not official Plex docs, so check them in
+  "Test and preview".
+  - *Hourly* and *Daily* show the average rate for each sample (`bytes × 8 ÷ 3,600` or `÷ 86,400`). The newest
+    sample is still filling up, so it is left off; the header shows the last full hour or day.
+  - *Live* divides by the average gap between samples, because Plex doesn't state the sample length.
+    Compare it with Plex Web's dashboard.
+  - How far back the chart goes is roughly **Chart points** × the sample size (30 points is about 3 minutes
+    on Live, about a day on Hourly, about a month on Daily), as long as Plex keeps that much history and
+    **Bandwidth rows to read** covers it.
 - Homarr caps how much work a template can do (25,000 operations, 4,000 collection items per render). The
   charts only process the newest **Chart points** samples, and the bandwidth chart reads at most
   **Bandwidth rows to read** raw rows (Plex sends one row per device per sample). If you still see
