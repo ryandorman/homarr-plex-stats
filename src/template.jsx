@@ -22,7 +22,7 @@
       </Paper>
       <Paper withBorder p="xs" radius="md">
         <Text size="xs" c="dimmed">Transcoding</Text>
-        <Text size="lg" fw={700} c={streams.some((s) => s.TranscodeSession?.videoDecision === "transcode") ? "orange" : null}>
+        <Text size="lg" fw={700} c={streams.some((s) => s.TranscodeSession?.videoDecision === "transcode") ? "orange" : "bright"}>
           {status.sessions?.ok ? streams.filter((s) => s.TranscodeSession?.videoDecision === "transcode" || s.TranscodeSession?.audioDecision === "transcode").length : "—"}
         </Text>
       </Paper>
@@ -35,7 +35,7 @@
           {status.sessions?.ok ? "LAN " + (streams.filter((s) => s.Session?.location === "lan").reduce((sum, s) => sum + (Number(s.Session?.bandwidth) || 0), 0) / 1000).toFixed(1) + " · WAN " + (streams.filter((s) => s.Session?.location !== "lan").reduce((sum, s) => sum + (Number(s.Session?.bandwidth) || 0), 0) / 1000).toFixed(1) : ""}
         </Text>
       </Paper>
-      {[(data.resources?.MediaContainer?.StatisticsResources ?? []).sort((a, b) => b.at - a.at)[0]].map((latest) => (
+      {[(data.resources?.MediaContainer?.StatisticsResources ?? [])].map((raw) => (raw[0]?.at > raw[raw.length - 1]?.at ? raw[0] : raw[raw.length - 1])).map((latest) => (
         <Paper key="cpu" withBorder p="xs" radius="md">
           <Text size="xs" c="dimmed">Plex / host</Text>
           <Text size="sm" fw={700}>
@@ -49,63 +49,75 @@
     </SimpleGrid>
   )) : null}
 
-  {options.showCharts || options.showBandwidth ? (
-    <SimpleGrid cols={{ base: 1, md: options.showCharts ? 2 : 1 }} spacing="xs">
-      {options.showCharts ? (
-      <Paper withBorder p="xs" radius="md">
-        <Text size="xs" c="dimmed" mb={4}>CPU %</Text>
-        {status.resources?.loading && !data.resources ? <Skeleton height={options.chartHeight} radius="md" /> : status.resources?.ok === false ? <Alert color="red" title="Resources unavailable">{status.resources.error ?? status.resources.statusText}</Alert> : (data.resources?.MediaContainer?.StatisticsResources ?? []).length === 0 ? <Text size="sm" c="dimmed">No resource samples reported.</Text> : (
-          <AreaChart
-            h={options.chartHeight}
-            dataKey="time"
-            withDots={false}
-            withLegend
-            yAxisProps={{ domain: [0, 100] }}
-            data={(data.resources.MediaContainer.StatisticsResources ?? []).sort((a, b) => a.at - b.at).map((r) => ({ time: Date.toLocaleTimeString(r.at * 1000, "en-US"), Plex: r.processCpuUtilization ?? 0, Host: r.hostCpuUtilization ?? 0 }))}
-            series={[{ name: "Plex", color: "yellow.6" }, { name: "Host", color: "gray.6" }]}
-          />
-        )}
-      </Paper>
-      ) : null}
-      {options.showCharts ? (
-      <Paper withBorder p="xs" radius="md">
-        <Text size="xs" c="dimmed" mb={4}>Memory %</Text>
-        {status.resources?.loading && !data.resources ? <Skeleton height={options.chartHeight} radius="md" /> : status.resources?.ok === false ? <Alert color="red" title="Resources unavailable">{status.resources.error ?? status.resources.statusText}</Alert> : (data.resources?.MediaContainer?.StatisticsResources ?? []).length === 0 ? <Text size="sm" c="dimmed">No resource samples reported.</Text> : (
-          <AreaChart
-            h={options.chartHeight}
-            dataKey="time"
-            withDots={false}
-            withLegend
-            yAxisProps={{ domain: [0, 100] }}
-            data={(data.resources.MediaContainer.StatisticsResources ?? []).sort((a, b) => a.at - b.at).map((r) => ({ time: Date.toLocaleTimeString(r.at * 1000, "en-US"), Plex: r.processMemoryUtilization ?? 0, Host: r.hostMemoryUtilization ?? 0 }))}
-            series={[{ name: "Plex", color: "yellow.6" }, { name: "Host", color: "gray.6" }]}
-          />
-        )}
-      </Paper>
-      ) : null}
-      {options.showBandwidth ? (
-        <Paper withBorder p="xs" radius="md" style={{ gridColumn: "1 / -1" }}>
-          <Text size="xs" c="dimmed" mb={4}>Server bandwidth (Mbps)</Text>
-          {status.bandwidth?.loading && !data.bandwidth ? <Skeleton height={options.chartHeight} radius="md" /> : status.bandwidth?.ok === false ? <Alert color="red" title="Bandwidth unavailable">{status.bandwidth.error ?? status.bandwidth.statusText}</Alert> : (data.bandwidth?.MediaContainer?.StatisticsBandwidth ?? []).length === 0 ? <Text size="sm" c="dimmed">No bandwidth samples reported.</Text> : (
-            [Object.values((data.bandwidth.MediaContainer.StatisticsBandwidth ?? []).reduce((acc, b) => ({ ...acc, [String(b.at)]: { at: b.at, lan: (acc[String(b.at)]?.lan ?? 0) + (b.lan ? Number(b.bytes) || 0 : 0), wan: (acc[String(b.at)]?.wan ?? 0) + (b.lan ? 0 : Number(b.bytes) || 0) } }), {})).sort((a, b) => a.at - b.at)].map((rows) => (
-              <AreaChart
-                key="bw"
-                h={options.chartHeight}
-                dataKey="time"
-                withDots={false}
-                withLegend
-                type="stacked"
-                data={rows.map((r) => ({ time: Date.toLocaleTimeString(r.at * 1000, "en-US"), LAN: Math.round((r.lan * 8) / (rows.length > 1 ? Math.max(1, (rows[rows.length - 1].at - rows[0].at) / (rows.length - 1)) : 6) / 10000) / 100, WAN: Math.round((r.wan * 8) / (rows.length > 1 ? Math.max(1, (rows[rows.length - 1].at - rows[0].at) / (rows.length - 1)) : 6) / 10000) / 100 }))}
-                series={[{ name: "LAN", color: "blue.6" }, { name: "WAN", color: "teal.6" }]}
-              />
-            ))
-          )}
-        </Paper>
-      ) : null}
-    </SimpleGrid>
+  {options.showCharts ? (
+    status.resources?.loading && !data.resources ? (
+      <Skeleton height={options.chartHeight} radius="md" />
+    ) : status.resources?.ok === false ? (
+      <Alert color="red" title="CPU / memory unavailable">{status.resources.error ?? status.resources.statusText}</Alert>
+    ) : (data.resources?.MediaContainer?.StatisticsResources ?? []).length === 0 ? (
+      <Text size="sm" c="dimmed">No CPU / memory samples reported.</Text>
+    ) : (
+      [(data.resources.MediaContainer.StatisticsResources[0].at > data.resources.MediaContainer.StatisticsResources[data.resources.MediaContainer.StatisticsResources.length - 1].at ? data.resources.MediaContainer.StatisticsResources.slice(0, options.chartPoints).reverse() : data.resources.MediaContainer.StatisticsResources.slice(-options.chartPoints)).map((r) => ({ time: Date.toLocaleTimeString(r.at * 1000, "en-US"), cpuPlex: r.processCpuUtilization ?? 0, cpuHost: r.hostCpuUtilization ?? 0, memPlex: r.processMemoryUtilization ?? 0, memHost: r.hostMemoryUtilization ?? 0 }))].map((rows) => (
+        <SimpleGrid key="resources" cols={{ base: 1, md: 2 }} spacing="xs">
+          <Paper withBorder p="xs" radius="md">
+            <Group justify="space-between" wrap="nowrap" gap="xs" mb={4}>
+              <Text size="xs" c="dimmed">CPU %</Text>
+              <Text size="sm" fw={700}>{"Plex " + (rows[rows.length - 1]?.cpuPlex != null ? Number(rows[rows.length - 1].cpuPlex).toFixed(0) + "%" : "—") + " · Host " + (rows[rows.length - 1]?.cpuHost != null ? Number(rows[rows.length - 1].cpuHost).toFixed(0) + "%" : "—")}</Text>
+            </Group>
+            <AreaChart h={options.chartHeight} dataKey="time" withDots={false} withLegend yAxisProps={{ domain: [0, 100] }} data={rows} series={[{ name: "cpuPlex", label: "Plex", color: "yellow.6" }, { name: "cpuHost", label: "Host", color: "gray.6" }]} />
+          </Paper>
+          <Paper withBorder p="xs" radius="md">
+            <Group justify="space-between" wrap="nowrap" gap="xs" mb={4}>
+              <Text size="xs" c="dimmed">Memory %</Text>
+              <Text size="sm" fw={700}>{"Plex " + (rows[rows.length - 1]?.memPlex != null ? Number(rows[rows.length - 1].memPlex).toFixed(0) + "%" : "—") + " · Host " + (rows[rows.length - 1]?.memHost != null ? Number(rows[rows.length - 1].memHost).toFixed(0) + "%" : "—")}</Text>
+            </Group>
+            <AreaChart h={options.chartHeight} dataKey="time" withDots={false} withLegend yAxisProps={{ domain: [0, 100] }} data={rows} series={[{ name: "memPlex", label: "Plex", color: "yellow.6" }, { name: "memHost", label: "Host", color: "gray.6" }]} />
+          </Paper>
+        </SimpleGrid>
+      ))
+    )
   ) : null}
 
-  {options.showNowPlaying ? <Text size="xs" c="dimmed" fw={600}>NOW PLAYING</Text> : null}
+  {options.showBandwidth ? (
+    <Paper withBorder p="xs" radius="md">
+      <Text size="xs" c="dimmed" mb={4}>Server bandwidth (Mbps)</Text>
+      {status.bandwidth?.loading && !data.bandwidth ? (
+        <Skeleton height={options.chartHeight} radius="md" />
+      ) : status.bandwidth?.ok === false ? (
+        <Alert color="red" title="Bandwidth unavailable">{status.bandwidth.error ?? status.bandwidth.statusText}</Alert>
+      ) : (data.bandwidth?.MediaContainer?.StatisticsBandwidth ?? []).length === 0 ? (
+        <Text size="sm" c="dimmed">No bandwidth samples reported.</Text>
+      ) : (
+        [Object.entries((data.bandwidth.MediaContainer.StatisticsBandwidth[0].at > data.bandwidth.MediaContainer.StatisticsBandwidth[data.bandwidth.MediaContainer.StatisticsBandwidth.length - 1].at ? data.bandwidth.MediaContainer.StatisticsBandwidth.slice(0, options.bandwidthRows) : data.bandwidth.MediaContainer.StatisticsBandwidth.slice(-options.bandwidthRows)).reduce((acc, b) => ({ ...acc, [b.at]: [(acc[b.at]?.[0] ?? 0) + (b.lan ? b.bytes : 0), (acc[b.at]?.[1] ?? 0) + (b.lan ? 0 : b.bytes)] }), {}))].map((points) => (
+          [points.length > 1 ? Math.max(1, (Number(points[points.length - 1][0]) - Number(points[0][0])) / (points.length - 1)) : 6].map((spacing) => (
+            <Stack key="bandwidth" gap={4}>
+            <Text size="sm" fw={700}>
+              {"Now " + (((points[points.length - 1]?.[1]?.[0] ?? 0) + (points[points.length - 1]?.[1]?.[1] ?? 0)) * 8 / spacing / 1000000).toFixed(1) + " Mbps · LAN " + ((points[points.length - 1]?.[1]?.[0] ?? 0) * 8 / spacing / 1000000).toFixed(1) + " · WAN " + ((points[points.length - 1]?.[1]?.[1] ?? 0) * 8 / spacing / 1000000).toFixed(1)}
+            </Text>
+            <AreaChart
+              h={options.chartHeight}
+              dataKey="time"
+              withDots={false}
+              withLegend
+              type="stacked"
+              data={(data.bandwidth.MediaContainer.StatisticsBandwidth.length > options.bandwidthRows ? points.slice(1) : points).slice(-options.chartPoints).map((e) => ({ time: Date.toLocaleTimeString(Number(e[0]) * 1000, "en-US"), lan: Math.round((e[1][0] * 8) / spacing / 10000) / 100, wan: Math.round((e[1][1] * 8) / spacing / 10000) / 100 }))}
+              series={[{ name: "lan", label: "LAN", color: "blue.6" }, { name: "wan", label: "WAN", color: "teal.6" }]}
+            />
+            </Stack>
+          ))
+        ))
+      )}
+    </Paper>
+  ) : null}
+
+  {options.showNowPlaying ? [(data.sessions?.MediaContainer?.Metadata ?? [])].map((streams) => (
+    <Group key="now-playing-header" justify="space-between" wrap="wrap" gap="xs">
+      <Text size="xs" c="dimmed" fw={600}>NOW PLAYING</Text>
+      <Text size="xs" fw={600}>
+        {status.sessions?.ok ? streams.length + (streams.length === 1 ? " stream" : " streams") + " · " + streams.filter((s) => s.TranscodeSession?.videoDecision === "transcode" || s.TranscodeSession?.audioDecision === "transcode").length + " transcoding · " + (streams.reduce((sum, s) => sum + (Number(s.Session?.bandwidth) || 0), 0) / 1000).toFixed(1) + " Mbps (LAN " + (streams.filter((s) => s.Session?.location === "lan").reduce((sum, s) => sum + (Number(s.Session?.bandwidth) || 0), 0) / 1000).toFixed(1) + " · WAN " + (streams.filter((s) => s.Session?.location !== "lan").reduce((sum, s) => sum + (Number(s.Session?.bandwidth) || 0), 0) / 1000).toFixed(1) + ")" : ""}
+      </Text>
+    </Group>
+  )) : null}
   {!options.showNowPlaying ? null : status.sessions?.loading && !data.sessions ? (
     <Stack gap="xs"><Skeleton height={56} radius="md" /><Skeleton height={56} radius="md" /></Stack>
   ) : status.sessions?.ok === false ? (

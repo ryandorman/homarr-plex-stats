@@ -61,6 +61,9 @@ error while the rest of the widget keeps working.
 
 - Bandwidth Mbps is calculated as `bytes × 8 ÷ average sample spacing`. Compare it with Plex Web's dashboard.
   If the numbers are off by a constant factor, change the divisor in `src/template.jsx`.
-- Servers with many devices return many bandwidth rows. If the preview reports that the template went over
-  Homarr's evaluation budget, turn off **Show bandwidth chart**.
+- Homarr caps how much work a template can do (25,000 operations, 4,000 collection items per render). The
+  charts only process the newest **Chart points** samples, and the bandwidth chart reads at most
+  **Bandwidth rows to read** raw rows (Plex sends one row per device per sample). If you still see
+  "Template exceeded the operation limit", lower one of those two settings or turn off a chart.
+- The charts assume Plex returns samples in time order (oldest-first or newest-first; either works).
 - Poster thumbnails are left out on purpose: showing them would expose the Plex token in image URLs in the browser.
